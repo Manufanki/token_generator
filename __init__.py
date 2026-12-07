@@ -1,36 +1,33 @@
 bl_info = {
-    "name" : "TUI Token Generator",
-    "author" : "Manuel Fankhaenel",
-    "version" :(1, 0),
-    "blender" : (3, 1, 0),
-    "location" : "View3d > Tool",
-    "warning" : "",
-    "wiki_url" : "",
-    "category" : "",
+    "name": "TUI Token Generator",
+    "author": "Manuel Fankhaenel",
+    "version": (2, 0, 0),
+    "blender": (3, 6, 0),
+    "location": "View3D > Sidebar > TUI",
+    "description": "Generates unique 3-leg patterns (PTPG) and printable tokens for the Foundry VTT module tui-vtt",
+    "category": "Object",
 }
 
-import bpy
 import importlib
 
-from . import properties, main_ops, utils, ui
+if "bpy" in locals():
+    # reload sub-modules when the add-on is re-enabled during development
+    from . import ptpg, properties, utils, geometry, main_ops, ui
+    for m in (ptpg, properties, utils, geometry, main_ops, ui):
+        importlib.reload(m)
 
-# Reloading the modules to reflect any changes made during development
-importlib.reload(properties)
-importlib.reload(main_ops)
-importlib.reload(ui)
-importlib.reload(utils)
+import bpy
 
-# Registering classes and operators from the imported modules
+from . import ptpg, properties, utils, geometry, main_ops, ui
+
+
 def register():
     properties.register()
     main_ops.register()
     ui.register()
 
+
 def unregister():
-    properties.unregister()
-    main_ops.unregister()
     ui.unregister()
-  
-        
-
-
+    main_ops.unregister()
+    properties.unregister()

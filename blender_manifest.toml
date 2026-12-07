@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+
+id = "tui_token_generator"
+version = "2.0.0"
+name = "TUI Token Generator"
+tagline = "Unique 3-leg patterns and printable tokens for the tui-vtt Foundry module"
+maintainer = "Manufanki"
+type = "add-on"
+website = "https://github.com/Manufanki/token_generator"
+tags = ["Object", "Import-Export"]
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Export pattern JSON and STL files"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "/.git/", "/tests/", "*.zip"]

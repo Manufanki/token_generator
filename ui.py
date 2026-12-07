@@ -1,146 +1,120 @@
-from distutils.log import debug
 import bpy
 
-from . utils import *
+
+class TUI_UL_Tokenlist(bpy.types.UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname):
+        ob = item.obj
+        if ob is None:
+            layout.label(text="(deleted)", icon='ERROR')
+            return
+        p = ob.token_property
+        r = context.scene.tui_property.distance
+        row = layout.row(align=True)
+        row.label(text=f"#{p.token_id}", icon='MESH_CIRCLE')
+        row.prop(p, "token_name", text="", emboss=False)
+        row.label(text=" / ".join(f"{s:.1f}" for s in p.sides))
+        sub = row.row()
+        sub.alert = 0 < p.distance < r
+        sub.label(text=f"↔ {p.distance:.1f}" if p.distance else "↔ -")
 
 
-class TUI_PT_TokenListPanel(bpy.types.Panel):
-    """Creates a Panel for all Player Settings"""
-    bl_label = "Player"
-    bl_idname = "PT_ui_player_list"
+class TUI_PT_Tokens(bpy.types.Panel):
+    bl_label = "TUI Tokens"
+    bl_idname = "TUI_PT_tokens"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     bl_category = 'TUI'
-    
+
     def draw(self, context):
         layout = self.layout
-        tui_property = context.scene.tui_property
-
-        list_row_layout = layout.row()
-        list_row_layout.template_list("TUI_UL_Tokenlist", "", tui_property, "tokenlist", tui_property, "tokenlist_data_index")
-        menu_sort_layout_column = list_row_layout.column()
-        menu_sort_layout = menu_sort_layout_column.column(align=True)
-        menu_sort_layout.operator("token.update", text="", icon="FILE_REFRESH")
-        menu_sort_layout.operator("token.add", text="", icon="ADD")
-        #menu_sort_layout.operator("list.list_o", text="", icon="ADD").menu_active = 6
-        menu_sort_layout.operator("list.token_op", text="", icon="REMOVE").menu_active = 7
-        menu_sort_layout2 = menu_sort_layout_column.column(align=True)
-        menu_sort_layout.separator(factor=3.0)
-        menu_sort_layout2.operator("list.token_op", text="", icon="TRIA_UP").menu_active = 4
-        menu_sort_layout2.operator("list.token_op", text="", icon="TRIA_DOWN").menu_active = 5
-
-
-        col = layout.column()
+        tp = context.scene.tui_property
         row = layout.row()
+        row.template_list("TUI_UL_Tokenlist", "", tp, "tokenlist", tp, "tokenlist_data_index", rows=6)
+        col = row.column(align=True)
+        col.operator("token.add", text="", icon='ADD')
+        col.operator("token.remove", text="", icon='REMOVE')
+        col.separator()
+        col.operator("token.move", text="", icon='TRIA_UP').direction = 'UP'
+        col.operator("token.move", text="", icon='TRIA_DOWN').direction = 'DOWN'
+        col.separator()
+        col.operator("token.update", text="", icon='CHECKMARK')
 
-        for token in tui_property.tokenlist:
-            if bpy.context.object == token.obj: 
-                token_property = token.obj.token_property
-                layout.prop(token_property, "token_id")
-               
-                list_row = layout.row()
-                list_row.prop(token_property, "distance", text="")
-                list_row.prop(token_property, "token_id", text="")
-                break
+        row = layout.row(align=True)
+        row.scale_y = 1.3
+        row.operator("token.generate", icon='SHADERFX')
+        row.prop(tp, "count", text="")
+        layout.label(text="Tip: ↔ = distance to the nearest other pattern (mm); red if below r.", icon='INFO')
 
-#endregion
-#region lists
-class TUI_UL_Tokenlist(bpy.types.UIList):
-
-    def draw_item(self, context, layout, data, item, icon, active_data, active_propname):
-        ob = data
-        slot = item
-        ma = slot.name
-        token_property = slot.obj.token_property
-
-
-        tui_property = context.scene.tui_property
-        # draw_item must handle the three layout types... Usually 'DEFAULT' and 'COMPACT' can share the same code.
-        if self.layout_type in {'DEFAULT', 'COMPACT'}:
-            split = layout.split(factor=0.3)
-            row = layout.row(align=True)
-            if ma:
-                split.prop(slot, "name", text="", emboss=False, icon_value=icon)
-                split.prop(token_property, "distance", text="", emboss=False)
-                split.prop(token_property.token_coll, "hide_viewport", text="", emboss=False, icon_value=icon)
-            else:
-                split.label(text="", translate=False, icon_value=icon)
-        # 'GRID' layout type should be as compact as possible (typically a single icon!).
-        elif self.layout_type in {'GRID'}:
-            layout.alignment = 'CENTER'
-            layout.label(text="", icon_value=icon)
-
-class Token_List_Button(bpy.types.Operator):
-    """List Operations"""
-    bl_idname = "list.token_op"
-    bl_label = "Token List Operator"
-    bl_description = "List Operations"
-    bl_options = {"REGISTER", "UNDO"}
-
-    menu_active: bpy.props.IntProperty(name="Button Index")
-
-    def execute(self, context):
-        tui_property = context.scene.tui_property
-
-        list = tui_property.tokenlist
-        index = tui_property.tokenlist_data_index
-        
-        if self.menu_active == 1:
-            print("Select")
-            pass
-			
-        if self.menu_active == 2:
-            anim_entry = list[index]
-            anim_entry.width = anim_entry.width + 1
-
-        if self.menu_active == 3:
-            list.clear()
-
-		# Move entry up
-        if self.menu_active == 4:
-            if index > 0:
-                list.move(index, index-1)
-                index -= 1
-
-		# Move entry down
-        if self.menu_active == 5:
-            if index < len(list)-1:
-                list.move(index, index+1)
-                index += 1
-        
-        # Add entry
-        if self.menu_active == 6:
-            item = index.add()
-            if len(bpy.data.actions) > 0:
-                item.action = bpy.data.actions[0]
-            if index < len(list)-1:
-                list.move(len(list)-1, index+1)
-                index += 1
-
-		# Remove Item
-        if self.menu_active == 7:
-            if index >= 0 and index < len(list):
-                collection = list[index].obj.token_property.token_coll
-                delete_hierarchy(list[index].obj)
-                list.remove(index)
-                index = min(index, len(list)-1)
-                bpy.context.scene.collection.children.unlink(collection)
-               
-        return {"FINISHED"}
+        box = layout.box()
+        box.label(text="Export", icon='EXPORT')
+        row = box.row(align=True)
+        row.operator("token.export_foundry", icon='FILE_SCRIPT')
+        row.operator("token.export_stl", icon='FILE_3D')
+        box.prop(tp, "tolerance")
 
 
-blender_classes = [
-    TUI_PT_TokenListPanel,
-    TUI_UL_Tokenlist,
-    Token_List_Button
-]
-    
+class TUI_PT_Patterns(bpy.types.Panel):
+    bl_label = "Pattern constraints (PTPG)"
+    bl_idname = "TUI_PT_patterns"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'TUI'
+    bl_parent_id = "TUI_PT_tokens"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        tp = context.scene.tui_property
+        col = layout.column(align=True)
+        col.prop(tp, "base_diameter", text="Base Ø (mm)")
+        col.prop(tp, "leg_diameter", text="Leg Ø (mm)")
+        col = layout.column(align=True)
+        col.prop(tp, "min_side")
+        col.prop(tp, "max_side")
+        col.prop(tp, "distance")
+        col.prop(tp, "min_side_std")
+        col.prop(tp, "min_angle")
+        col = layout.column(align=True)
+        col.prop(tp, "optimize")
+        sub = col.column()
+        sub.enabled = tp.optimize
+        sub.prop(tp, "pitch")
+
+
+class TUI_PT_Model(bpy.types.Panel):
+    bl_label = "Printable model"
+    bl_idname = "TUI_PT_model"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'TUI'
+    bl_parent_id = "TUI_PT_tokens"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        tp = context.scene.tui_property
+        col = layout.column(align=True)
+        col.prop(tp, "base_height")
+        col.prop(tp, "leg_height")
+        col = layout.column(align=True)
+        col.prop(tp, "conductor")
+        sub = col.column(align=True)
+        sub.enabled = tp.conductor
+        sub.prop(tp, "spoke_width")
+        sub.prop(tp, "pad_diameter")
+        layout.prop(tp, "engrave")
+        layout.operator("token.rebuild", icon='FILE_REFRESH')
+
+
+blender_classes = [TUI_UL_Tokenlist, TUI_PT_Tokens, TUI_PT_Patterns, TUI_PT_Model]
+
+
 def register():
-    for blender_class in blender_classes:
-        bpy.utils.register_class(blender_class)
+    for c in blender_classes:
+        bpy.utils.register_class(c)
 
 
 def unregister():
-    for blender_class in blender_classes:
-        bpy.utils.unregister_class(blender_class) 
-    
+    for c in reversed(blender_classes):
+        bpy.utils.unregister_class(c)
